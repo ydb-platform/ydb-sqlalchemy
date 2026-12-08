@@ -41,6 +41,33 @@ Pass ``_add_declare_for_yql_stmt_vars=True`` to :func:`sqlalchemy.create_engine`
    with engine.connect() as conn:
        conn.execute(sa.text("SELECT :id"), {"id": 1})  # runs as "DECLARE `$id` as Int64;\nSELECT $id" with param
 
+Strict Serializable transactions
+--------------------------------
+
+Select ``IsolationLevel.STRICT_SERIALIZABLE`` before beginning a transaction.
+Read the optional commit timestamp from the DBAPI connection after the write
+transaction commits and while the SQLAlchemy connection is still checked out.
+
+.. code-block:: python
+
+   import sqlalchemy as sa
+   from ydb_sqlalchemy import IsolationLevel
+
+   engine = sa.create_engine("yql+ydb://localhost:2136/local")
+   with engine.connect() as conn:
+       conn = conn.execution_options(isolation_level=IsolationLevel.STRICT_SERIALIZABLE)
+       with conn.begin():
+           conn.execute(sa.text("UPSERT INTO items (id, value) VALUES (1, 42)"))
+       timestamp = conn.connection.dbapi_connection.commit_timestamp
+
+With ``AsyncConnection``, await ``execution_options()`` and use
+``(await conn.get_raw_connection()).dbapi_connection.commit_timestamp`` after
+commit. The property is ``None`` when the server returns no timestamp.
+
+This mode requires a ``ydb-dbapi`` version that exposes ``STRICT_SERIALIZABLE``,
+a Python SDK with ``QueryStrictSerializableReadWrite``, and
+``table_service_config.enable_strict_serializable_isolation`` on the server.
+
 Retrying operations
 -------------------
 
