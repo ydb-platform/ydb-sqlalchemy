@@ -4,8 +4,14 @@ import uuid
 import pytest
 import sqlalchemy as sa
 import ydb
+from sqlalchemy.pool import AsyncAdaptedQueuePool
 
-from . import YqlDialect, types
+from . import AsyncYqlDialect, YqlDialect, types
+
+
+def test_async_engine_uses_async_pool():
+    url = sa.engine.make_url("yql+ydb_async://localhost:2136/local")
+    assert AsyncYqlDialect.get_pool_class(url) is AsyncAdaptedQueuePool
 
 
 def test_casts():
