@@ -8,7 +8,8 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # setup-python provides Python 3.9 for Ubuntu 24.04.
+    runs-on: ubuntu-24.04
 
     concurrency:
       group: unit-${{ github.ref }}-${{ matrix.environment }}-${{ matrix.python-version }}-${{ matrix.folder }}
