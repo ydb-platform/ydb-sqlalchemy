@@ -627,22 +627,22 @@ class TestOperations(TestBase):
             rows = conn.execute(sa.text(f"SELECT name FROM `{table_name}` WHERE name = 'dup'")).fetchall()
         assert len(rows) == 2, "the duplicate would be rejected if the index were unique"
 
-    def test_alter_column_can_relax_not_null(self, migration_ctx, engine, table_name):
-        """The one ``alter_column`` change YDB accepts, as ``DROP NOT NULL``."""
+    @pytest.mark.parametrize("nullable", [True, False])
+    def test_alter_column_nullability(self, migration_ctx, engine, table_name, nullable):
         migration_ctx.create_table(
             table_name,
             sa.Column("id", sa.Integer, primary_key=True),
-            sa.Column("label", sa.Unicode(50), nullable=False),
+            sa.Column("label", sa.Unicode(50), nullable=not nullable),
         )
         with engine.connect() as conn:
             before = {c["name"]: c["nullable"] for c in sa.inspect(conn).get_columns(table_name)}
-        assert before["label"] is False
+        assert before["label"] is not nullable
 
-        migration_ctx.alter_column(table_name, "label", existing_type=sa.Unicode(50), nullable=True)
+        migration_ctx.alter_column(table_name, "label", existing_type=sa.Unicode(50), nullable=nullable)
 
         with engine.connect() as conn:
             after = {c["name"]: c["nullable"] for c in sa.inspect(conn).get_columns(table_name)}
-        assert after["label"] is True
+        assert after["label"] is nullable
 
     def test_execute_can_set_column_options_via_ddl_construct(self, migration_ctx, engine, table_name):
         """``ALTER COLUMN`` options have no Alembic operation, so raw YQL it is.
@@ -720,15 +720,6 @@ class TestUnsupportedOperations(TestBase):
                 "id",
                 existing_type=sa.Integer(),
                 type_=sa.BigInteger(),
-            )
-
-    def test_setting_column_not_null_is_rejected(self, migration_ctx, table_name):
-        with pytest.raises(sa.exc.DatabaseError, match="SET NOT NULL"):
-            migration_ctx.alter_column(
-                table_name,
-                "qty",
-                existing_type=sa.Integer(),
-                nullable=False,
             )
 
     def test_foreign_key_is_rejected(self, migration_ctx, engine, table_name):

@@ -3,28 +3,29 @@ name: Tests
 on:
   push:
     branches:
-      - master
+      - main
   pull_request:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # setup-python provides Python 3.9 for Ubuntu 24.04.
+    runs-on: ubuntu-24.04
 
     concurrency:
-      group: unit-${{ github.ref }}-${{ matrix.environment }}-${{ matrix.python-version }}-${{ matrix.folder }}
+      group: unit-${{ github.ref }}-${{ matrix.environment }}-${{ matrix.python-version }}
       cancel-in-progress: true
 
     strategy:
       fail-fast: false
       max-parallel: 4
       matrix:
-        python-version: [3.9]
+        python-version: ["3.9"]
         environment: [test-unit, test-dialect, test-unit-sa14, test-dialect-sa14]
 
     steps:
-    - uses: actions/checkout@v1
+    - uses: actions/checkout@v6
     - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v2
+      uses: actions/setup-python@v6
       with:
         python-version: ${{ matrix.python-version }}
 
