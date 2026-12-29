@@ -322,6 +322,10 @@ class BaseYqlCompiler(StrSQLCompiler):
             return f"'{value}'"
         return super().render_literal_value(value, type_)
 
+    def visit_ilike_case_insensitive_operand(self, element, **kwargs):
+        # YQL has no lower() builtin, which SQLAlchemy uses for ilike() by default
+        return f"Unicode::ToLower({self.process(element.element, **kwargs)})"
+
     def visit_parametrized_function(self, func, **kwargs):
         name = func.name
         name_parts = []

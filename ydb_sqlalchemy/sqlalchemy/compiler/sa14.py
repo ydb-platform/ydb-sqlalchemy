@@ -45,6 +45,22 @@ class YqlIdentifierPreparer(BaseYqlIdentifierPreparer):
 class YqlCompiler(BaseYqlCompiler):
     _type_compiler_cls = YqlTypeCompiler
 
+    # SQLAlchemy 1.4 renders ilike() with lower(), which YQL does not have
+    def visit_ilike_op_binary(self, binary, operator, **kw):
+        return self._ilike(binary, "LIKE", **kw)
+
+    def visit_not_ilike_op_binary(self, binary, operator, **kw):
+        return self._ilike(binary, "NOT LIKE", **kw)
+
+    def _ilike(self, binary, like, **kw):
+        left = self.process(binary.left, **kw)
+        right = self.process(binary.right, **kw)
+        sql = f"Unicode::ToLower({left}) {like} Unicode::ToLower({right})"
+        escape = binary.modifiers.get("escape", None)
+        if escape:
+            sql += " ESCAPE " + self.render_literal_value(escape, sa.types.STRINGTYPE)
+        return sql
+
     def visit_json_getitem_op_binary(self, binary, operator, **kw):
         json_field = self.process(binary.left, **kw)
         index = self.process(binary.right, **kw)
