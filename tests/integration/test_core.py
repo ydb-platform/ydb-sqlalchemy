@@ -596,6 +596,32 @@ class TestTransaction(TablesTest):
             Column("id", Integer, primary_key=True),
         )
 
+    def test_strict_serializable_commit_timestamp(self, connection_no_trans):
+        if not hasattr(IsolationLevel, "STRICT_SERIALIZABLE") or not hasattr(ydb, "QueryStrictSerializableReadWrite"):
+            pytest.skip("Requires Strict Serializable support in the YDB SDK and DBAPI")
+
+        conn = connection_no_trans.execution_options(isolation_level=IsolationLevel.STRICT_SERIALIZABLE)
+        assert conn.get_isolation_level() == IsolationLevel.STRICT_SERIALIZABLE
+        raw = conn.connection.dbapi_connection
+        table = self.tables.test
+
+        with conn.begin():
+            conn.execute(table.insert().values(id=101))
+            assert raw.commit_timestamp is None
+        first = raw.commit_timestamp
+        assert isinstance(first, ydb.VirtualTimestamp)
+
+        with conn.begin():
+            assert raw.commit_timestamp is None
+            conn.execute(table.insert().values(id=102))
+        second = raw.commit_timestamp
+        assert isinstance(second, ydb.VirtualTimestamp)
+        assert first < second
+
+        with conn.begin():
+            assert conn.execute(sa.select(table.c.id).order_by(table.c.id)).fetchall() == [(101,), (102,)]
+        assert raw.commit_timestamp is None
+
     def test_rollback(self, connection_no_trans, connection):
         table = self.tables.test
 

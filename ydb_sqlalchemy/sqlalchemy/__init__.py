@@ -14,6 +14,7 @@ from sqlalchemy import util
 from sqlalchemy.engine import characteristics, reflection
 from sqlalchemy.engine.default import DefaultExecutionContext, StrCompileDialect
 from sqlalchemy.exc import NoSuchTableError
+from sqlalchemy.pool import AsyncAdaptedQueuePool
 from sqlalchemy.sql import functions
 
 from sqlalchemy.sql.elements import ClauseList
@@ -539,6 +540,7 @@ class YqlDialect(StrCompileDialect):
 class AsyncYqlDialect(YqlDialect):
     driver = "ydb_async"
     is_async = True
+    poolclass = AsyncAdaptedQueuePool
     supports_statement_cache = True
 
     def connect(self, *cargs, **cparams):

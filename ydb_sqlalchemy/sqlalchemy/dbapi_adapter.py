@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from sqlalchemy.engine.interfaces import AdaptedConnection
 
 from sqlalchemy.util.concurrency import await_only
@@ -28,6 +30,10 @@ class AdaptedAsyncConnection(AdaptedConnection):
     @property
     def interactive_transaction(self):
         return self._connection.interactive_transaction
+
+    @property
+    def commit_timestamp(self) -> ydb.VirtualTimestamp | None:
+        return self._connection.commit_timestamp
 
     def cursor(self):
         return AdaptedAsyncCursor(self._connection.cursor())
