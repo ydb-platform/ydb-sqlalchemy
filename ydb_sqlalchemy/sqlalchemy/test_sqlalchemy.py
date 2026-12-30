@@ -280,3 +280,20 @@ def test_bind_expression_uses_runtime_parameter_type():
     compiled = table.insert().compile(dialect=dialect, column_keys=["value"])
 
     assert str(compiled.get_bind_types({"value": 42})["value"]) == "Int64?"
+
+
+column = sa.column("s", sa.String)
+
+
+@pytest.mark.parametrize(
+    "expression, expected",
+    [
+        (column.ilike("a"), "Unicode::ToLower(s) LIKE Unicode::ToLower('a')"),
+        (column.not_ilike("a"), "Unicode::ToLower(s) NOT LIKE Unicode::ToLower('a')"),
+        (column.ilike("a", escape="/"), "Unicode::ToLower(s) LIKE Unicode::ToLower('a') ESCAPE '/'"),
+    ],
+)
+def test_ilike_compilation(expression, expected):
+    compiled = expression.compile(dialect=YqlDialect(), compile_kwargs={"literal_binds": True})
+
+    assert str(compiled) == expected
