@@ -711,7 +711,7 @@ class TestEngine(TestBase):
     @pytest.fixture(scope="class")
     def ydb_driver(self):
         url = config.db_url
-        driver = ydb.Driver(endpoint=f"grpc://{url.host}:{url.port}", database=url.database)
+        driver = ydb.Driver(endpoint=f"grpc://{url.host}:{url.port}", database="/" + url.database.lstrip("/"))
         try:
             driver.wait(timeout=5, fail_fast=True)
             yield driver
@@ -767,7 +767,7 @@ class TestAsyncEngine(TestEngine):
     def ydb_driver(self):
         loop = asyncio.get_event_loop()
         url = config.db_url
-        driver = ydb.aio.Driver(endpoint=f"grpc://{url.host}:{url.port}", database=url.database)
+        driver = ydb.aio.Driver(endpoint=f"grpc://{url.host}:{url.port}", database="/" + url.database.lstrip("/"))
         try:
             loop.run_until_complete(driver.wait(timeout=5, fail_fast=True))
             yield driver

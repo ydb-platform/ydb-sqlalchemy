@@ -93,8 +93,8 @@ Operations inside a revision
      - Supported
      - Maps onto YDB's ``DROP NOT NULL``
    * - ``alter_column`` (``nullable=False``)
-     - **Not supported**
-     - YDB: ``SET NOT NULL is currently not supported``
+     - Depends on the YDB version
+     - Requires ``SET NOT NULL`` support
    * - ``alter_column`` (``type_=``)
      - **Not supported**
      - YDB's ``ALTER COLUMN`` changes options, not types
@@ -517,9 +517,7 @@ What ``alter_column`` Can Change
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 YDB's `ALTER COLUMN <https://ydb.tech/docs/en/yql/reference/syntax/alter_table/columns>`_
-changes column *options* -- it can drop ``NOT NULL`` and set ``FAMILY``,
-``DEFAULT`` or ``COMPRESSION``. It cannot change a column's type. Of the
-changes Alembic can express, only relaxing nullability goes through.
+can change nullability and set ``FAMILY``, ``DEFAULT`` or ``COMPRESSION``.
 
 Relaxing ``NOT NULL`` works, because it maps onto ``DROP NOT NULL``:
 
@@ -529,14 +527,15 @@ Relaxing ``NOT NULL`` works, because it maps onto ``DROP NOT NULL``:
                   existing_type=sa.Unicode(50),
                   nullable=True)  # Works
 
-Adding ``NOT NULL`` does not; YDB answers
-``SET NOT NULL is currently not supported``:
+On YDB versions that support ``SET NOT NULL``, you can also make a column
+required. Replace any existing ``NULL`` values first. Older versions reject
+the operation with ``SET NOT NULL is currently not supported``:
 
 .. code-block:: python
 
-   op.alter_column('users', 'status', nullable=False)  # Fails
+   op.alter_column('users', 'status', nullable=False)
 
-Changing a type does not either. Alembic emits ``ALTER COLUMN ... TYPE ...``,
+YDB cannot change a column's type. Alembic emits ``ALTER COLUMN ... TYPE ...``,
 which the YQL parser rejects with
 ``no viable alternative at input 'ALTER COLUMN'`` -- including for a widening
 change that other databases accept:
@@ -616,9 +615,8 @@ Sometimes you need to migrate data along with schema:
            users_table.update().values(status='active')
        )
 
-       # The column stays nullable: YDB cannot add NOT NULL to an existing
-       # column. Declare it NOT NULL at CREATE TABLE time, or enforce it in
-       # the application.
+       # On YDB versions that support SET NOT NULL, you can now run:
+       # op.alter_column('users', 'status', nullable=False)
 
    def downgrade() -> None:
        op.drop_column('users', 'status')
@@ -648,8 +646,8 @@ Migration Best Practices
    partly migrated. Keep revisions small so that re-running one after a manual
    fix is cheap.
 5. **Plan Primary Keys**: Design primary keys carefully as they can't be changed
-6. **Plan Nullability**: A column can only be made ``NOT NULL`` when the table is
-   created
+6. **Plan Nullability**: If your YDB version lacks ``SET NOT NULL``, declare
+   required columns when creating the table.
 
 .. code-block:: python
 
